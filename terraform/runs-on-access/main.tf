@@ -47,7 +47,8 @@ locals {
 
 data "aws_caller_identity" "current" {}
 
-# Shared with apache/airflow's GithubActionApacheAirflow role, so it is read here, never managed.
+# The account's GitHub OIDC provider, which other repositories' roles use as well, so it is read
+# here, never managed.
 data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
