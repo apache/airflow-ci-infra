@@ -253,6 +253,14 @@ data "aws_iam_policy_document" "flex_boundary" {
     actions   = ["s3:*"]
     resources = local.tfstate_bucket
   }
+  # Bedrock is not used (deny-bedrock.tf); the module's enable_bedrock would otherwise grant it to
+  # the runners, which run CI code.
+  statement {
+    sid       = "NoBedrock"
+    effect    = "Deny"
+    actions   = local.bedrock_actions
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_policy" "flex_boundary" {
