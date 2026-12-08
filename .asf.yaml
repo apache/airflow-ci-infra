@@ -20,22 +20,32 @@ github:
     # .github/workflows/runs-on-usage-report.yml keeps its on-demand share warning in an issue.
     issues: true
   rulesets:
+    # No team anywhere in this file: the .asf.yaml tooling cannot read secret teams such as "root"
+    # (403 on the team lookup), and that failure stops every ruleset after it. A raw payload, so the
+    # bypass is the Write repository role (actor_id 4: the people with write access), as in the prek
+    # ruleset; rulesets cannot name individual users as bypass actors. A force push to main still
+    # fails the reviewed pull request ruleset below, which has no bypass.
     - name: "Default Branch Protection"
-      type: branch
-      branches:
-        includes:
-          - "~DEFAULT_BRANCH"
-          - "release/*"
-          - "rel/*"
-        excludes: []
-      bypass_teams:
-        - root
-      restrict_deletion: true
-      restrict_force_push: true
+      target: branch
+      enforcement: active
+      conditions:
+        ref_name:
+          include:
+            - "~DEFAULT_BRANCH"
+            - "refs/heads/release/*"
+            - "refs/heads/rel/*"
+          exclude: []
+      bypass_actors:
+        - actor_id: 4
+          actor_type: RepositoryRole
+          bypass_mode: always
+      rules:
+        - type: deletion
+        - type: non_fast_forward
     # A raw payload, because the convenience syntax can only name teams as bypass actors. The Write
     # repository role (actor_id 4) bypasses it, so a maintainer can merge without a green prek. The
-    # Terraform plan is not required: it only runs when terraform/ changes. Deletion and force-push
-    # stay blocked by the ruleset above, which writers cannot bypass.
+    # Terraform plan is not required: it only runs when terraform/ changes. On main, a direct or
+    # force push still fails the reviewed pull request ruleset below, which nobody can bypass.
     - name: "Require prek on main"
       target: branch
       enforcement: active

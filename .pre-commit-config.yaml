@@ -116,3 +116,10 @@ repos:
         language: python
         files: ^terraform/[^/]+/(.+\.tf|.+\.tf\.json|\.terraform\.lock\.hcl)$
         require_serial: true
+      - id: check-asf-yaml-no-teams
+        name: Refuse teams in .asf.yaml (the tooling cannot read secret teams)
+        entry: scripts/check_asf_yaml_no_teams.py
+        language: python
+        additional_dependencies: ["pyyaml==6.0.3"]
+        files: ^\.asf\.yaml$
+        pass_filenames: false
