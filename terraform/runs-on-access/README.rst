@@ -74,6 +74,12 @@ Roles
     for the weekly ``.github/workflows/runs-on-usage-report.yml``. It can only call
     ``cloudwatch:GetMetricData``, to compare the account's on-demand and Spot vCPU usage.
 
+``deny-bedrock``
+    Not a role: a managed policy that denies ``bedrock:*``, ``bedrock-agentcore:*`` and
+    ``bedrock-mantle:*`` (``deny-bedrock.tf``), attached to every IAM user and to
+    ``runs-on-terraform-flex-apply``. It does not bind the root user, and a user created later is
+    covered only after the next apply.
+
 All trust policies pin the repository by its immutable GitHub IDs (``repository_owner_id``
 ``47359`` and ``repository_id`` ``321691041``), so a renamed or re-created repository cannot match
 them. They accept two forms of the ``sub`` claim: the default ``repo:apache/airflow-ci-infra:...``
