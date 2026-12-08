@@ -22,6 +22,10 @@ terraform {
       # The RunsOn module needs >= 6.45.
       version = "~> 6.45"
     }
+    external = {
+      source  = "hashicorp/external"
+      version = "2.3.4"
+    }
   }
   # S3-native state locking (use_lockfile) is GA from 1.11
   required_version = ">= 1.11.0"
