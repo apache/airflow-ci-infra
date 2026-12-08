@@ -67,18 +67,12 @@ Roles
     The permissions boundary of every role the stack creates, so the ceiling of what a Lambda
     function, an ECS task or a runner instance of the stack can do whatever its own policies say:
     no IAM writes, ``iam:PassRole`` and ``sts:AssumeRole`` only on the stack's own roles,
-    us-east-2 only (plus the global endpoints the module's roles call) and no access to the
-    ``airflow-ci-tfstate`` bucket.
+    us-east-2 only (plus the global endpoints the module's roles call), no Amazon Bedrock and no
+    access to the ``airflow-ci-tfstate`` bucket.
 ``runs-on-usage-report``
     Assumed through GitHub OIDC by workflows running on ``main`` of ``apache/airflow-ci-infra``,
     for the weekly ``.github/workflows/runs-on-usage-report.yml``. It can only call
     ``cloudwatch:GetMetricData``, to compare the account's on-demand and Spot vCPU usage.
-
-``deny-bedrock``
-    Not a role: a managed policy that denies ``bedrock:*``, ``bedrock-agentcore:*`` and
-    ``bedrock-mantle:*`` (``deny-bedrock.tf``), attached to every IAM user and to
-    ``runs-on-terraform-flex-apply``. It does not bind the root user, and a user created later is
-    covered only after the next apply.
 
 All trust policies pin the repository by its immutable GitHub IDs (``repository_owner_id``
 ``47359`` and ``repository_id`` ``321691041``), so a renamed or re-created repository cannot match
@@ -86,6 +80,19 @@ them. They accept two forms of the ``sub`` claim: the default ``repo:apache/airf
 and the immutable ``repo:apache@47359/airflow-ci-infra@321691041:...``, which the repository emits
 once ``github.oidc_subject`` in ``.asf.yaml`` opts it in; see `Switching to the immutable subject`_. The GitHub OIDC provider already exists in the account (it
 is shared with ``apache/airflow``) and is only read here.
+
+Policies
+--------
+
+``deny-bedrock`` (``deny-bedrock.tf``)
+    Bedrock is not used, so this managed policy denies ``bedrock:*``, ``bedrock-agentcore:*`` and
+    ``bedrock-mantle:*`` (the Mantle endpoint's API-key calls are not covered by ``bedrock:*``),
+    and the creation of long-term Bedrock API keys (``iam:CreateServiceSpecificCredential`` for
+    ``bedrock.amazonaws.com``). It is attached to every IAM user and to every role of this module;
+    the stack's own roles get the same Bedrock deny from ``runs-on-flex-boundary``. It does not bind
+    the root user or roles created outside this module (IAM Identity Center roles, for example), and
+    a user created later is covered only after the next apply. Deleting an IAM user fails with
+    ``DeleteConflict`` until the policy is detached from it.
 
 Bootstrap order
 ---------------

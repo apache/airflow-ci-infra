@@ -15,21 +15,40 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Bedrock is not used, so every Bedrock action is denied to every IAM user and to the apply role,
-# the only role in this module with AdministratorAccess. IAM policies do not bind the root user,
-# and a user created later is covered only after the next apply.
+# Bedrock is not used, so every Bedrock action is denied to every IAM user and to every role of
+# this module. The roles of the runs-on-flex stack get the same deny from their permissions
+# boundary (runs-on-flex.tf). IAM policies do not bind the root user, and a user created later is
+# covered only after the next apply.
+locals {
+  bedrock_actions = ["bedrock:*", "bedrock-agentcore:*", "bedrock-mantle:*"]
+}
+
 data "aws_iam_policy_document" "deny_bedrock" {
   statement {
     sid       = "DenyBedrock"
     effect    = "Deny"
-    actions   = ["bedrock:*", "bedrock-agentcore:*", "bedrock-mantle:*"]
+    actions   = local.bedrock_actions
     resources = ["*"]
+  }
+  # A long-term Bedrock API key is a service-specific credential of an IAM user, and the console
+  # creates a new user for it, which this policy covers only after the next apply. Denying its
+  # creation to every covered principal closes that gap.
+  statement {
+    sid       = "NoBedrockApiKeys"
+    effect    = "Deny"
+    actions   = ["iam:CreateServiceSpecificCredential"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:ServiceSpecificCredentialServiceName"
+      values   = ["bedrock.amazonaws.com"]
+    }
   }
 }
 
 resource "aws_iam_policy" "deny_bedrock" {
   name        = "deny-bedrock"
-  description = "Denies every Amazon Bedrock action, including API-key (bearer token) calls"
+  description = "Denies every Amazon Bedrock action and the creation of Bedrock API keys"
   policy      = data.aws_iam_policy_document.deny_bedrock.json
 }
 
@@ -42,7 +61,13 @@ resource "aws_iam_user_policy_attachment" "deny_bedrock" {
   policy_arn = aws_iam_policy.deny_bedrock.arn
 }
 
-resource "aws_iam_role_policy_attachment" "flex_apply_deny_bedrock" {
-  role       = aws_iam_role.flex_terraform["apply"].name
+resource "aws_iam_role_policy_attachment" "deny_bedrock" {
+  for_each = {
+    flex-plan    = aws_iam_role.flex_terraform["plan"].name
+    flex-apply   = aws_iam_role.flex_terraform["apply"].name
+    usage-report = aws_iam_role.usage_report.name
+  }
+
+  role       = each.value
   policy_arn = aws_iam_policy.deny_bedrock.arn
 }
