@@ -19,8 +19,8 @@ AWS access for the RunsOn Terraform workflow
 ============================================
 
 The IAM roles that let ``.github/workflows/terraform-runs-on-flex.yml`` plan and apply
-`terraform/runs-on-flex <../runs-on-flex/README.rst>`_ without any stored AWS credential, and the
-role of the weekly usage report. This module is applied **by hand by an account admin** (own state
+`terraform/runs-on-flex <../runs-on-flex/README.rst>`_ without any stored AWS credential, the role
+of the weekly usage report and the roles of other repositories' docs workflows. This module is applied **by hand by an account admin** (own state
 key ``tf-state/runs-on-access.tfstate``) and never by the workflow, so the workflow cannot widen
 its own permissions.
 
@@ -73,6 +73,25 @@ Roles
     Assumed through GitHub OIDC by workflows running on ``main`` of ``apache/airflow-ci-infra``,
     for the weekly ``.github/workflows/runs-on-usage-report.yml``. It can only call
     ``cloudwatch:GetMetricData``, to compare the account's on-demand and Spot vCPU usage.
+``airflow-docs-canary-upload`` (``airflow-docs.tf``)
+    For ``apache/airflow``, not this repository: the scheduled docs canary
+    (``ci-image-checks.yml``, job ``upload-docs-to-s3``) syncs the docs built on ``main`` to the
+    ``apache-airflow-docs`` bucket. Assumed only by jobs in ``apache/airflow``'s ``docs-canary``
+    environment (``repository_id`` ``33884891``), which its ``.asf.yaml`` limits to ``main``. The
+    environment has no reviewers, because a scheduled run has nobody to approve it, so the role
+    relies on ``main`` of ``apache/airflow`` requiring a reviewed pull request, and may only
+    ``s3:ListBucket`` the bucket and ``s3:PutObject`` / ``s3:DeleteObject`` its objects. The bucket
+    is encrypted with S3-managed keys (``AES256``), so the role needs no KMS permissions.
+``airflow-site-archive-docs-live`` and ``airflow-site-archive-docs-staging`` (``airflow-site-archive.tf``)
+    For ``apache/airflow-site-archive`` (``repository_id`` ``632701846``): its ``github-to-s3.yml``
+    and ``s3-to-github.yml`` sync the ``docs/`` and ``registry/`` prefixes between the repository
+    and the ``live-docs-airflow-apache-org`` or ``staging-docs-airflow-apache-org`` bucket. Each role
+    is assumed only by jobs in the repository's ``docs-live`` or ``docs-staging`` environment and
+    may only list its bucket, get, put and delete objects under those two prefixes, and invalidate
+    its own CloudFront distribution. The environments have no reviewers: ``docs-live`` is limited to
+    ``main``, which requires a reviewed pull request without bypass; ``docs-staging`` also allows
+    ``staging``, which is not review-protected, so anyone who can push to ``staging`` can use the
+    staging role.
 
 All trust policies pin the repository by its immutable GitHub IDs (``repository_owner_id``
 ``47359`` and ``repository_id`` ``321691041``), so a renamed or re-created repository cannot match
@@ -111,11 +130,49 @@ Bootstrap order
 
        cd terraform/runs-on-access
        terraform init
-       terraform plan -out=runs-on-access.tfplan   # 3 roles, their policies and the boundary
+       terraform plan -out=runs-on-access.tfplan   # the roles, their policies and the boundary
        terraform apply runs-on-access.tfplan
 
    From then on the ``Terraform (RunsOn Flex)`` workflow plans and applies
    ``terraform/runs-on-flex``.
+
+Adding the docs roles of other repositories
+-------------------------------------------
+
+For the ``apache/airflow`` docs canary role and the ``apache/airflow-site-archive`` roles. Each
+role trusts one environment of its repository that has no reviewers, so the environment's branch
+policy, and the review rule of those branches, are what protect the role. GitHub creates a missing
+environment, without any protection, as soon as a workflow run on any branch names it: if a role
+exists before its environment does, a pushed branch that names the environment creates it
+unprotected and gets the role. So the environments come first, in their own ``.asf.yaml`` change,
+and the roles are applied only after they are checked:
+
+1. Merge, in each repository, a change that only declares the environments in ``.asf.yaml``. The
+   change that switches the workflows to the roles comes after step 5.
+2. Check each environment. Stop unless ``deployment_branch_policy`` shows
+   ``custom_branch_policies: true`` and the branch policies are only ``main`` for ``docs-canary``
+   and ``docs-live``, and ``main`` and ``staging`` for ``docs-staging``:
+
+   .. code-block:: bash
+
+       for env in airflow/docs-canary airflow-site-archive/docs-live \
+               airflow-site-archive/docs-staging; do
+           repo=${env%/*} name=${env#*/}
+           gh api "repos/apache/$repo/environments/$name" \
+               --jq '{name: .name, rules: .protection_rules, policy: .deployment_branch_policy}'
+           gh api "repos/apache/$repo/environments/$name/deployment-branch-policies" \
+               --jq '[.branch_policies[].name]'
+       done
+
+3. Check that ``main`` of each repository requires a reviewed pull request
+   (``gh api repos/apache/<repo>/rules/branches/main``: a ``pull_request`` rule) and which roles
+   may bypass it: a role trusts what any of them push to ``main``.
+4. Check that the buckets are in this account
+   (``aws s3api get-bucket-location --bucket <bucket>`` with this account's credentials).
+5. An account admin applies this module (``terraform plan`` shows only the new roles and their
+   policies being added).
+6. Merge the changes that switch the workflows to the roles, run each once, and only then delete
+   the repositories' static AWS keys.
 
 Moving the plan role to the runs-on-plan environment
 ----------------------------------------------------
