@@ -57,7 +57,8 @@ resource "aws_iam_role" "flex_terraform" {
 }
 
 # Refreshing the module's ~150 resources reads across a dozen services, so plans get
-# ReadOnlyAccess. Plans also run on pull requests, so the denies keep secrets out of reach:
+# ReadOnlyAccess. Plans also run on pull requests, whose code a reviewer approves but may misread
+# (a data "external" source runs any program during plan), so the denies keep secrets out of reach:
 # ReadOnlyAccess can read every S3 object (the other Terraform states included) and SSM
 # parameters, which the aws/ssm key would decrypt.
 resource "aws_iam_role_policy_attachment" "flex_plan_read_only" {
@@ -87,6 +88,14 @@ data "aws_iam_policy_document" "flex_plan_guardrails" {
     sid       = "NoSecretValues"
     effect    = "Deny"
     actions   = ["secretsmanager:GetSecretValue", "secretsmanager:BatchGetSecretValue"]
+    resources = ["*"]
+  }
+  # Instance user data is where bootstrap secrets usually live; refreshing the module never reads it
+  # (CloudTrail of a plan on main), while code run in a plan could read that of every instance.
+  statement {
+    sid       = "NoInstanceUserData"
+    effect    = "Deny"
+    actions   = ["ec2:DescribeInstanceAttribute"]
     resources = ["*"]
   }
 }

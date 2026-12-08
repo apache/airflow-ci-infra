@@ -28,13 +28,28 @@ Roles
 -----
 
 ``runs-on-terraform-flex-plan``
-    Assumed through GitHub OIDC by pull requests of ``apache/airflow-ci-infra`` and by pushes to
-    ``main``. ``ReadOnlyAccess``, which refreshing the module's resources needs, with denies that
-    keep secrets out of a pull request's reach: no S3 object but this module's state, no
-    ``kms:Decrypt`` through SSM (the ``aws/ssm`` key policy would otherwise let
-    ``ssm:GetParameter`` return the plain license key) and no Secrets Manager values. Plans run
-    with ``-lock=false``; the role writes nothing. Fork pull requests get no OIDC token and cannot
-    use it.
+    Assumed only by jobs in the ``runs-on-plan`` environment, which runs a plan, of a pull request
+    or of ``main``, only after a required reviewer other than the person who triggered it approves
+    (``.asf.yaml``). It does not trust ``pull_request`` or ``refs/heads/main`` subjects: anyone who
+    can push a branch or push to ``main`` controls the workflow that branch runs, and could run
+    its own program in ``terraform plan``, for example through a ``data "external"`` source.
+    Approving ``runs-on-plan`` runs the code of that run's
+    commit with this role (every step of the job can request the OIDC token), so before approving
+    check that the run's commit is the pull request's current head commit and that the run comes
+    from ``terraform-runs-on-flex.yml``, and read the whole diff of that commit, not only
+    ``terraform/``. The ``terraform-provider-allowlist`` prek hook, and the same check in a job
+    without credentials ahead of the plan, fail on providers and blocks that run commands; they
+    help the reviewer and are not the boundary. Changes to ``.asf.yaml``, ``.github/``,
+    ``scripts/`` and ``terraform/`` need an approval from a code owner (``.github/CODEOWNERS``),
+    who are the environments' reviewers. ``ReadOnlyAccess``, which refreshing the module's resources
+    needs, with denies that keep secrets out of reach of a change that gets approved anyway: no S3
+    object but this module's state, no ``kms:Decrypt`` through SSM (the ``aws/ssm`` key policy
+    would otherwise let ``ssm:GetParameter`` return the plain license key), no Secrets Manager
+    values and no instance user data (``ec2:DescribeInstanceAttribute``). Plans run with
+    ``-lock=false``; the role writes nothing. Fork pull requests get no OIDC token and cannot use
+    it. What an approved change can still read: names and metadata across the account, this
+    module's state, and what refreshing reads anyway (Lambda function configuration, launch
+    template versions with their user data).
 ``runs-on-terraform-flex-apply``
     Assumed only by jobs in the ``runs-on-prod`` environment, which ``.asf.yaml`` limits to
     ``main`` and to deployments approved by a required reviewer other than the person who
@@ -72,22 +87,26 @@ Bootstrap order
 1. ``github.oidc_subject`` in ``.asf.yaml`` opts ``apache/airflow-ci-infra`` into immutable OIDC
    subjects. The roles accept both subject forms and pin the repository by ID either way, see
    `Switching to the immutable subject`_.
-2. Merge, so that ``.asf.yaml`` creates the ``runs-on-prod`` environment. This happens before the
-   roles exist, so the first workflow run on ``main`` cannot assume them, and a job never sees
-   the environment without its protection rules.
-3. Check that ``runs-on-prod`` exists with its protection rules before creating the roles. A
-   missing or partly applied ``.asf.yaml`` block would let GitHub create the environment
-   unprotected on first use, and the apply role trusts that environment alone:
+2. Merge, so that ``.asf.yaml`` creates the ``runs-on-plan`` and ``runs-on-prod`` environments.
+   This happens before the roles exist, so the first workflow run on ``main`` cannot assume them.
+   A pull request whose plan job names ``runs-on-plan`` creates that environment, unprotected,
+   when its workflow first runs, before ``.asf.yaml`` is merged; that is harmless only while no
+   role trusts it, which is why step 3 is not optional.
+3. Check that both environments exist with their protection rules before creating the roles. A
+   missing or partly applied ``.asf.yaml`` block would let GitHub create an environment
+   unprotected on first use, and each Terraform role trusts its environment alone:
 
    .. code-block:: bash
 
-       gh api repos/apache/airflow-ci-infra/environments/runs-on-prod \
-           --jq '{rules: .protection_rules, policy: .deployment_branch_policy}'
+       for env in runs-on-plan runs-on-prod; do
+           gh api "repos/apache/airflow-ci-infra/environments/$env" \
+               --jq '{name: .name, rules: .protection_rules, policy: .deployment_branch_policy}'
+       done
        gh api repos/apache/airflow-ci-infra/environments/runs-on-prod/deployment-branch-policies \
            --jq '[.branch_policies[].name]'
 
-   Expect a ``required_reviewers`` rule with ``prevent_self_review`` and only ``main``; stop
-   otherwise.
+   Expect a ``required_reviewers`` rule with ``prevent_self_review`` on both, no branch policy on
+   ``runs-on-plan`` and only ``main`` on ``runs-on-prod``; stop otherwise.
 4. An account admin applies this module::
 
        cd terraform/runs-on-access
@@ -97,6 +116,25 @@ Bootstrap order
 
    From then on the ``Terraform (RunsOn Flex)`` workflow plans and applies
    ``terraform/runs-on-flex``.
+
+Moving the plan role to the runs-on-plan environment
+----------------------------------------------------
+
+For an account where the roles already exist and the plan role still trusts ``pull_request`` and
+``refs/heads/main`` (before the move to environments):
+
+1. Merge the change. ``.asf.yaml`` creates ``runs-on-plan``; the workflow's plan job uses it. Until
+   step 3, plans fail at ``configure-aws-credentials``: their ``sub`` is now
+   ``...:environment:runs-on-plan``, which the role does not trust yet. The pull request's own plan
+   fails the same way, which is expected.
+2. Check ``runs-on-plan`` as in step 3 of the bootstrap order. Stop if it has no
+   ``required_reviewers`` rule: the role is about to trust it alone. This pull request's own plan
+   run creates the environment unprotected before the merge, and ASF Infra could not confirm that
+   ``.asf.yaml`` then adds the protection rules to an environment that already exists; if it did
+   not, delete the environment and let ``.asf.yaml`` create it again.
+3. An account admin applies this module by hand (``terraform plan`` shows the plan role's trust
+   policy and its guardrails policy changing in place).
+4. Re-run a plan, approve ``runs-on-plan``, and check that it is green.
 
 Switching to the immutable subject
 ----------------------------------

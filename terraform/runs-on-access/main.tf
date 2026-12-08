@@ -21,9 +21,11 @@ locals {
   account_id = data.aws_caller_identity.current.account_id
 
   # The repository is pinned by its immutable IDs (repository_owner_id and repository_id claims),
-  # so a renamed or re-created repository cannot match. Fork pull requests get no OIDC token at all,
-  # and the runs-on-prod environment deploys only from main after a required reviewer approves
-  # (.asf.yaml).
+  # so a renamed or re-created repository cannot match. Fork pull requests get no OIDC token at all.
+  # The Terraform roles trust environments only, never a ref or an event: anyone who can push a
+  # branch, or push to main, controls the workflow file that branch runs, so only a check outside
+  # the repository's code can tell a reviewed run from theirs. The runs-on-plan and runs-on-prod
+  # environments run a job only after a required reviewer approves it (.asf.yaml).
   github_owner_id      = "47359"
   github_repository_id = "321691041"
   # Both subject forms are accepted: the default one and the immutable one, which the repository
@@ -34,9 +36,9 @@ locals {
     "repo:apache@${local.github_owner_id}/airflow-ci-infra@${local.github_repository_id}",
   ]
   github_subjects = {
-    plan = flatten([
-      for s in local.github_subject_prefixes : ["${s}:pull_request", "${s}:ref:refs/heads/main"]
-    ])
+    # Not ":pull_request" or ":ref:refs/heads/main": a branch pushed to this repository controls
+    # the workflow it runs, so it could get the plan role and run its own code in "terraform plan".
+    plan  = [for s in local.github_subject_prefixes : "${s}:environment:runs-on-plan"]
     apply = [for s in local.github_subject_prefixes : "${s}:environment:runs-on-prod"]
   }
   # The weekly report runs on a schedule, so only main.
