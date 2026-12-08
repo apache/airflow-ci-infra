@@ -72,3 +72,12 @@ provider "registry.terraform.io/hashicorp/time" {
     "zh:cee7f2143da0c494115da94984bf3630e3e5855e27dae720a7bc29bb6acd9be2",
   ]
 }
+
+provider "registry.terraform.io/hashicorp/external" {
+  version     = "2.3.4"
+  constraints = "2.3.4"
+  hashes = [
+    "zh:59f6a6f31acf66f4ea3667a555a70eba5d406c6e6d93c2c641b81d63261eeace",
+    "zh:Wfam8xrPZvTqNmelVacOul1AbG5tk8LGQbgdYyYe6s4=",
+  ]
+}
