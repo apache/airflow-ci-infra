@@ -77,7 +77,8 @@ provider "registry.terraform.io/hashicorp/external" {
   version     = "2.3.4"
   constraints = "2.3.4"
   hashes = [
-    "zh:59f6a6f31acf66f4ea3667a555a70eba5d406c6e6d93c2c641b81d63261eeace",
     "zh:Wfam8xrPZvTqNmelVacOul1AbG5tk8LGQbgdYyYe6s4=",
+    "h1:XWkRZOLKMjci9/JAtE8X8fWOt7A4u+9mgXSUjc4Wuyo=",
+    "h1:Jp2guz0RPEnpZOsToFy2aA3UF/nN8j14aRzkBfVWyMQ=",
   ]
 }
