@@ -61,12 +61,17 @@ resource "aws_iam_user_policy_attachment" "deny_bedrock" {
   policy_arn = aws_iam_policy.deny_bedrock.arn
 }
 
+# Every role of this module; the check-deny-bedrock-roles prek hook
+# (scripts/check_deny_bedrock_roles.py) fails when a role is missing here.
 resource "aws_iam_role_policy_attachment" "deny_bedrock" {
-  for_each = {
-    flex-plan    = aws_iam_role.flex_terraform["plan"].name
-    flex-apply   = aws_iam_role.flex_terraform["apply"].name
-    usage-report = aws_iam_role.usage_report.name
-  }
+  for_each = merge(
+    { for k, role in aws_iam_role.flex_terraform : "flex-${k}" => role.name },
+    { for k, role in aws_iam_role.site_archive : "site-archive-${k}" => role.name },
+    {
+      usage-report = aws_iam_role.usage_report.name
+      docs-canary  = aws_iam_role.airflow_docs_canary.name
+    },
+  )
 
   role       = each.value
   policy_arn = aws_iam_policy.deny_bedrock.arn
