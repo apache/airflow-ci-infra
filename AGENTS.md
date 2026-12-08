@@ -40,3 +40,18 @@ every commit that touches a module, and in the `prek` workflow on every pull req
 `terraform` is installed it runs the commands above itself and fails the commit, so you review and
 commit the regenerated lock file. If `terraform` cannot reach the registry (in an agent sandbox, for
 example), ask the user to run the commands; never hand-edit the checksums.
+
+## No teams in .asf.yaml
+
+Never name a GitHub team in `.asf.yaml` (`bypass_teams`, a `Team` bypass actor or a `Team`
+environment reviewer). The .asf.yaml tooling cannot read secret teams such as `root`: the team
+lookup fails with a 403 ("Resource not accessible by personal access token"), and that failure
+stops every ruleset after it, so a ruleset silently goes missing. Rulesets bypass through the Write
+repository role (raw payload, `actor_type: RepositoryRole`, `actor_id: 4`: the people with write
+access), as the existing rulesets do; GitHub rulesets cannot name individual users as bypass
+actors. Environment reviewers are `User` entries. The `check-asf-yaml-no-teams` prek hook
+(`scripts/check_asf_yaml_no_teams.py`) refuses teams.
+
+After a change to `.asf.yaml` is merged, check that it was applied: the tooling reports errors by
+mail ("Error while running github feature from main:.asf.yaml") to the committer and the commits
+list, not on the pull request.
