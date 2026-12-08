@@ -110,3 +110,9 @@ repos:
         language: python
         files: ^terraform/[^/]+/(.+\.tf|\.terraform\.lock\.hcl)$
         require_serial: true
+      - id: terraform-provider-allowlist
+        name: Refuse Terraform providers and blocks that run code during plan
+        entry: scripts/terraform_provider_allowlist.py
+        language: python
+        files: ^terraform/[^/]+/(.+\.tf|.+\.tf\.json|\.terraform\.lock\.hcl)$
+        require_serial: true

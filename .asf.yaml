@@ -54,6 +54,29 @@ github:
             strict_required_status_checks_policy: false
             required_status_checks:
               - context: "prek"
+    # Every change to main goes through a pull request that someone other than its last pusher
+    # approved; a change to this file, the workflows, scripts/ or terraform/ needs an approval from
+    # a code owner (.github/CODEOWNERS: the runs-on-plan and runs-on-prod reviewers), not from any
+    # committer. Without it, anyone who can push, or two committers together, could put on main a
+    # version of this file without those reviewers, and the AWS roles would then admit their runs.
+    # No bypass actors, so unlike the prek ruleset the Write role cannot skip it.
+    - name: "Require reviewed pull request on main"
+      target: branch
+      enforcement: active
+      conditions:
+        ref_name:
+          include:
+            - "~DEFAULT_BRANCH"
+          exclude: []
+      bypass_actors: []
+      rules:
+        - type: pull_request
+          parameters:
+            required_approving_review_count: 1
+            dismiss_stale_reviews_on_push: true
+            require_last_push_approval: true
+            require_code_owner_review: true
+            required_review_thread_resolution: false
   pull_requests:
     # Auto-merge waits for the checks the "Require prek on main" ruleset requires.
     allow_auto_merge: true
@@ -62,6 +85,21 @@ github:
   oidc_subject:
     use_immutable_subject: true
   environments:
+    # Gates terraform plan of terraform/runs-on-flex, on pull requests and on main: the AWS plan role
+    # trusts only this environment. Approving runs the code of that run's commit with AWS
+    # credentials: check that it is the pull request's current head commit and read its whole diff
+    # first (.github/workflows/terraform-runs-on-flex.yml). No branch policy: pull requests plan from
+    # their own branches. Keep the reviewers the same as .github/CODEOWNERS.
+    runs-on-plan:
+      required_reviewers:
+        - id: potiuk
+          type: User
+        - id: shahar1
+          type: User
+        - id: hussein-awala
+          type: User
+      wait_timer: 0
+      prevent_self_review: true
     # Gates terraform apply of terraform/runs-on-flex: the AWS apply role trusts only this environment.
     runs-on-prod:
       required_reviewers:
