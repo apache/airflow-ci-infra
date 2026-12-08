@@ -33,6 +33,15 @@ locals {
     for s in local.airflow_subject_prefixes : "${s}:environment:docs-canary"
   ]
   airflow_docs_canary_bucket = "apache-airflow-docs"
+
+  # The docs-publish environment is limited to main by apache/airflow's .asf.yaml. The workflow
+  # that uses it (publish-artifacts-to-s3.yml) runs on workflow_run, so always from main; the
+  # release and registry builds run without credentials and only hand it artifacts.
+  airflow_docs_publish_subjects = [
+    for s in local.airflow_subject_prefixes : "${s}:environment:docs-publish"
+  ]
+  # The same live and staging sites as airflow-site-archive.tf.
+  airflow_docs_publish_prefixes = ["docs", "schemas", "manifest", "registry"]
 }
 
 data "aws_iam_policy_document" "airflow_docs_canary_trust" {
@@ -91,4 +100,74 @@ resource "aws_iam_role_policy" "airflow_docs_canary" {
   name   = "docs-canary-upload"
   role   = aws_iam_role.airflow_docs_canary.name
   policy = data.aws_iam_policy_document.airflow_docs_canary.json
+}
+
+data "aws_iam_policy_document" "airflow_docs_publish_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [data.aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = local.airflow_docs_publish_subjects
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:repository_owner_id"
+      values   = [local.github_owner_id]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:repository_id"
+      values   = [local.airflow_repository_id]
+    }
+  }
+}
+
+# apache/airflow's publish-artifacts-to-s3.yml publishes the release docs, the providers registry
+# and packages metadata built by other workflows to the live or staging docs site.
+resource "aws_iam_role" "airflow_docs_publish" {
+  name                 = "airflow-docs-publish"
+  description          = "Publishing of apache/airflow release docs and registry to the docs sites"
+  assume_role_policy   = data.aws_iam_policy_document.airflow_docs_publish_trust.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "airflow_docs_publish" {
+  statement {
+    sid       = "ListBuckets"
+    actions   = ["s3:ListBucket"]
+    resources = [for site in local.site_archive_sites : "arn:aws:s3:::${site.bucket}"]
+  }
+  statement {
+    sid     = "PublishObjects"
+    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = flatten([
+      for site in local.site_archive_sites : [
+        for prefix in local.airflow_docs_publish_prefixes : "arn:aws:s3:::${site.bucket}/${prefix}/*"
+      ]
+    ])
+  }
+  statement {
+    sid     = "InvalidateCache"
+    actions = ["cloudfront:CreateInvalidation"]
+    resources = [
+      for site in local.site_archive_sites :
+      "arn:aws:cloudfront::${local.account_id}:distribution/${site.distribution_id}"
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "airflow_docs_publish" {
+  name   = "docs-publish"
+  role   = aws_iam_role.airflow_docs_publish.name
+  policy = data.aws_iam_policy_document.airflow_docs_publish.json
 }

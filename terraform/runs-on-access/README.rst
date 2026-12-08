@@ -82,6 +82,15 @@ Roles
     relies on ``main`` of ``apache/airflow`` requiring a reviewed pull request, and may only
     ``s3:ListBucket`` the bucket and ``s3:PutObject`` / ``s3:DeleteObject`` its objects. The bucket
     is encrypted with S3-managed keys (``AES256``), so the role needs no KMS permissions.
+``airflow-docs-publish`` (``airflow-docs.tf``)
+    For ``apache/airflow``: ``publish-artifacts-to-s3.yml`` publishes the release docs, the
+    providers registry and the packages metadata that other workflows build to the
+    ``live-docs-airflow-apache-org`` or ``staging-docs-airflow-apache-org`` bucket. It runs on
+    ``workflow_run``, so always from ``main``, and the builds hand it artifacts without credentials.
+    Assumed only by jobs in ``apache/airflow``'s ``docs-publish`` environment, which its
+    ``.asf.yaml`` limits to ``main``. It may list both buckets, get, put and delete objects under
+    ``docs/``, ``schemas/``, ``manifest/`` and ``registry/``, and invalidate both sites' CloudFront
+    distributions.
 ``airflow-site-archive-docs-live`` and ``airflow-site-archive-docs-staging`` (``airflow-site-archive.tf``)
     For ``apache/airflow-site-archive`` (``repository_id`` ``632701846``): its ``github-to-s3.yml``
     and ``s3-to-github.yml`` sync the ``docs/`` and ``registry/`` prefixes between the repository
@@ -154,7 +163,8 @@ Bootstrap order
 Adding the docs roles of other repositories
 -------------------------------------------
 
-For the ``apache/airflow`` docs canary role and the ``apache/airflow-site-archive`` roles. Each
+For the ``apache/airflow`` docs canary and docs publish roles and the
+``apache/airflow-site-archive`` roles. Each
 role trusts one environment of its repository that has no reviewers, so the environment's branch
 policy, and the review rule of those branches, are what protect the role. GitHub creates a missing
 environment, without any protection, as soon as a workflow run on any branch names it: if a role
@@ -165,12 +175,12 @@ and the roles are applied only after they are checked:
 1. Merge, in each repository, a change that only declares the environments in ``.asf.yaml``. The
    change that switches the workflows to the roles comes after step 5.
 2. Check each environment. Stop unless ``deployment_branch_policy`` shows
-   ``custom_branch_policies: true`` and the branch policies are only ``main`` for ``docs-canary``
-   and ``docs-live``, and ``main`` and ``staging`` for ``docs-staging``:
+   ``custom_branch_policies: true`` and the branch policies are only ``main`` for ``docs-canary``,
+   ``docs-publish`` and ``docs-live``, and ``main`` and ``staging`` for ``docs-staging``:
 
    .. code-block:: bash
 
-       for env in airflow/docs-canary airflow-site-archive/docs-live \
+       for env in airflow/docs-canary airflow/docs-publish airflow-site-archive/docs-live \
                airflow-site-archive/docs-staging; do
            repo=${env%/*} name=${env#*/}
            gh api "repos/apache/$repo/environments/$name" \
