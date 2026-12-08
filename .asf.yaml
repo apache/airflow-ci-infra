@@ -108,6 +108,8 @@ github:
           type: User
         - id: hussein-awala
           type: User
+        - id: jscheffl
+          type: User
       wait_timer: 0
       prevent_self_review: true
     # Gates terraform apply of terraform/runs-on-flex: the AWS apply role trusts only this environment.
@@ -118,6 +120,8 @@ github:
         - id: shahar1
           type: User
         - id: hussein-awala
+          type: User
+        - id: jscheffl
           type: User
       wait_timer: 0
       prevent_self_review: true

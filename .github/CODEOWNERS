@@ -20,8 +20,8 @@
 # gate the AWS roles: whatever can change those environments, the workflows, or the code the
 # workflows run with AWS credentials needs one of them, not any committer. Keep this list and the
 # environments' required_reviewers in .asf.yaml the same.
-/.asf.yaml                  @potiuk @shahar1 @hussein-awala
-/.github/                   @potiuk @shahar1 @hussein-awala
-/.pre-commit-config.yaml    @potiuk @shahar1 @hussein-awala
-/scripts/                   @potiuk @shahar1 @hussein-awala
-/terraform/                 @potiuk @shahar1 @hussein-awala
+/.asf.yaml                  @potiuk @shahar1 @hussein-awala @jscheffl
+/.github/                   @potiuk @shahar1 @hussein-awala @jscheffl
+/.pre-commit-config.yaml    @potiuk @shahar1 @hussein-awala @jscheffl
+/scripts/                   @potiuk @shahar1 @hussein-awala @jscheffl
+/terraform/                 @potiuk @shahar1 @hussein-awala @jscheffl
