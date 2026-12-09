@@ -116,6 +116,12 @@ repos:
         language: python
         files: ^terraform/[^/]+/(.+\.tf|.+\.tf\.json|\.terraform\.lock\.hcl)$
         require_serial: true
+      - id: check-deny-bedrock-roles
+        name: Check every runs-on-access role gets the deny-bedrock policy
+        entry: scripts/check_deny_bedrock_roles.py
+        language: python
+        files: ^terraform/runs-on-access/.+\.tf$
+        pass_filenames: false
       - id: check-asf-yaml-no-teams
         name: Refuse teams in .asf.yaml (the tooling cannot read secret teams)
         entry: scripts/check_asf_yaml_no_teams.py

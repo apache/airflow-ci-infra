@@ -107,8 +107,10 @@ Policies
     Bedrock is not used, so this managed policy denies ``bedrock:*``, ``bedrock-agentcore:*`` and
     ``bedrock-mantle:*`` (the Mantle endpoint's API-key calls are not covered by ``bedrock:*``),
     and the creation of long-term Bedrock API keys (``iam:CreateServiceSpecificCredential`` for
-    ``bedrock.amazonaws.com``). It is attached to every IAM user and to every role of this module;
-    the stack's own roles get the same Bedrock deny from ``runs-on-flex-boundary``. It does not bind
+    ``bedrock.amazonaws.com``). It is attached to every IAM user and to every role of this module
+    (the ``check-deny-bedrock-roles`` prek hook fails on a role missing from the attachment in
+    ``deny-bedrock.tf``); the stack's own roles get the same Bedrock deny from
+    ``runs-on-flex-boundary``. It does not bind
     the root user or roles created outside this module (IAM Identity Center roles, for example), and
     a user created later is covered only after the next apply. Deleting an IAM user fails with
     ``DeleteConflict`` until the policy is detached from it.
