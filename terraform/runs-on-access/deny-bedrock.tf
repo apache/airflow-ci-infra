@@ -70,6 +70,7 @@ resource "aws_iam_role_policy_attachment" "deny_bedrock" {
     {
       usage-report = aws_iam_role.usage_report.name
       docs-canary  = aws_iam_role.airflow_docs_canary.name
+      docs-publish = aws_iam_role.airflow_docs_publish.name
     },
   )
 
