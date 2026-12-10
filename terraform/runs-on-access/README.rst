@@ -102,6 +102,12 @@ Roles
     ``staging``, which is not review-protected, so anyone who can push to ``staging`` can use the
     staging role.
 
+The ``live-docs-airflow-apache-org`` and ``staging-docs-airflow-apache-org`` buckets are not
+created here, but this module turns on their versioning and owns their lifecycle configuration
+(``docs-buckets.tf``). None of the roles above has ``s3:DeleteObjectVersion``, so on these buckets
+their deletes only add delete markers, and an admin can restore an object for 30 days after a bad
+sync. Nothing else may set a lifecycle configuration on these buckets: a bucket has only one.
+
 All trust policies pin the repository by its immutable GitHub IDs (``repository_owner_id``
 ``47359`` and ``repository_id`` ``321691041``), so a renamed or re-created repository cannot match
 them. They accept two forms of the ``sub`` claim: the default ``repo:apache/airflow-ci-infra:...``
