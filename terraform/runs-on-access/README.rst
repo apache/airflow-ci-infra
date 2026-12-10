@@ -101,6 +101,8 @@ Roles
     ``main``, which requires a reviewed pull request without bypass; ``docs-staging`` also allows
     ``staging``, which is not review-protected, so anyone who can push to ``staging`` can use the
     staging role.
+    Their sessions may last up to 6 hours (``max_session_duration`` 21600), because a full sync of
+    every package runs for hours and a job's credentials are not refreshed.
 
 All trust policies pin the repository by its immutable GitHub IDs (``repository_owner_id``
 ``47359`` and ``repository_id`` ``321691041``), so a renamed or re-created repository cannot match

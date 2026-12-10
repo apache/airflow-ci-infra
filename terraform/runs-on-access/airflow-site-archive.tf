@@ -78,7 +78,9 @@ resource "aws_iam_role" "site_archive" {
   name                 = "airflow-site-archive-docs-${each.key}"
   description          = "Sync between apache/airflow-site-archive and the ${each.key} docs bucket"
   assume_role_policy   = data.aws_iam_policy_document.site_archive_trust[each.key].json
-  max_session_duration = 3600
+  # A full sync of every package can run for hours; the credentials are not refreshed during a
+  # job, so the workflows may request up to 6 hours (role-duration-seconds).
+  max_session_duration = 21600
 }
 
 data "aws_iam_policy_document" "site_archive" {
