@@ -90,10 +90,9 @@ github:
   pull_requests:
     # Auto-merge waits for the checks the "Require prek on main" ruleset requires.
     allow_auto_merge: true
-  # The AWS roles in terraform/runs-on-access trust this form. Deleting the key keeps the immutable
-  # form; going back needs an explicit false.
-  oidc_subject:
-    use_immutable_subject: true
+  # No oidc_subject: the .asf.yaml tooling cannot set the OIDC subject template (GitHub answers its
+  # token with a 403), and that failure makes every push to main re-run and re-fail the github
+  # feature. The AWS roles in terraform/runs-on-access trust the default subject.
   environments:
     # Gates terraform plan of terraform/runs-on-flex, on pull requests and on main: the AWS plan role
     # trusts only this environment. Approving runs the code of that run's commit with AWS

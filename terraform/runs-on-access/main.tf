@@ -28,9 +28,8 @@ locals {
   # environments run a job only after a required reviewer approves it (.asf.yaml).
   github_owner_id      = "47359"
   github_repository_id = "321691041"
-  # Both subject forms are accepted: the default one and the immutable one, which the repository
-  # emits once github.oidc_subject in .asf.yaml opts it in. Dropping the default form afterwards is
-  # optional cleanup (README, "Switching to the immutable subject").
+  # Both subject forms are accepted: the default one, which the repository emits, and the immutable
+  # one, which it would emit if it were opted in (README, "Switching to the immutable subject").
   github_subject_prefixes = [
     "repo:apache/airflow-ci-infra",
     "repo:apache@${local.github_owner_id}/airflow-ci-infra@${local.github_repository_id}",
