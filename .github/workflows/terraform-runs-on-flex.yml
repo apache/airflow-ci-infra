@@ -74,6 +74,11 @@ jobs:
   # result shows on the pull request before anyone approves the plan; a change that edits this
   # workflow or the script can make it pass, which the reviewer sees in the diff.
   provider-allowlist:
+    # Never from a fork: neither in a fork's own repository nor for a pull request from one.
+    if: >-
+      github.repository == 'apache/airflow-ci-infra' && (
+        github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-slim
     permissions:
       contents: read
@@ -92,10 +97,12 @@ jobs:
 
   plan:
     needs: provider-allowlist
-    # Fork pull requests get no OIDC token, so they cannot plan.
+    # Never from a fork: neither in a fork's own repository nor for a pull request from one (which
+    # gets no OIDC token anyway).
     if: >-
-      github.event_name == 'push' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.repository == 'apache/airflow-ci-infra' && (
+        github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-slim
     # The plan role trusts this environment alone; a job without it cannot plan.
     environment: runs-on-plan
@@ -133,7 +140,7 @@ jobs:
 
   apply:
     needs: plan
-    if: github.event_name == 'push'
+    if: github.repository == 'apache/airflow-ci-infra' && github.event_name == 'push'
     # Not ubuntu-slim: its 15-minute job limit is shorter than creating the stack may take, and a
     # killed apply leaves the state lock held.
     runs-on: ubuntu-24.04
