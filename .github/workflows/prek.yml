@@ -32,6 +32,11 @@ concurrency:
 
 jobs:
   prek:
+    # Never from a fork: neither in a fork's own repository nor for a pull request from one.
+    if: >-
+      github.repository == 'apache/airflow-ci-infra' && (
+        github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-slim
     permissions:
       contents: read

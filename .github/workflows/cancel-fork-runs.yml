@@ -1,0 +1,57 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+---
+# Cancels every workflow run of this repository whose code does not come from this repository: the
+# runs of pull requests from forks. Each job here already skips fork pull requests, but a fork's
+# pull request can change the workflows it runs, so this catches what the guards cannot. It only
+# cancels runs; it never touches the pull requests themselves, and it never runs a fork's code.
+name: Cancel fork runs
+
+on:  # yamllint disable-line rule:truthy
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cancel-fork-runs
+
+jobs:
+  cancel:
+    if: github.repository == 'apache/airflow-ci-infra'
+    runs-on: ubuntu-slim
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the unfinished runs from forks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Every state a run passes through before it completes, waiting for approval included.
+          # A run whose head repository is gone (a deleted fork) has none, and is cancelled too.
+          for status in action_required requested pending waiting queued in_progress; do
+            gh api --paginate "repos/${GH_REPO}/actions/runs?status=${status}&per_page=100" \
+              --jq ".workflow_runs[]
+                | select(.head_repository.full_name != \"${GH_REPO}\")
+                | [.id, .event, (.head_repository.full_name // \"(deleted)\")] | @tsv"
+          done | sort -u | while IFS=$'\t' read -r id event head; do
+            echo "Cancelling run ${id} (${event} from ${head})"
+            # A run can finish between the listing and the cancel; that is not an error.
+            gh run cancel "${id}" || echo "::warning::Could not cancel run ${id}"
+          done
