@@ -97,10 +97,9 @@ Roles
     and the ``live-docs-airflow-apache-org`` or ``staging-docs-airflow-apache-org`` bucket. Each role
     is assumed only by jobs in the repository's ``docs-live`` or ``docs-staging`` environment and
     may only list its bucket, get, put and delete objects under those two prefixes, and invalidate
-    its own CloudFront distribution. The environments have no reviewers: ``docs-live`` is limited to
-    ``main``, which requires a reviewed pull request without bypass; ``docs-staging`` also allows
-    ``staging``, which is not review-protected, so anyone who can push to ``staging`` can use the
-    staging role.
+    its own CloudFront distribution. The environments have no reviewers; both are limited to
+    ``main``, which requires a reviewed pull request without bypass. The ``staging`` branch is not
+    review-protected, so the workflows run from ``main`` and read ``staging`` only as content.
     Their sessions may last up to 6 hours (``max_session_duration`` 21600), because a full sync of
     every package runs for hours and a job's credentials are not refreshed.
 
@@ -183,7 +182,7 @@ and the roles are applied only after they are checked:
    change that switches the workflows to the roles comes after step 5.
 2. Check each environment. Stop unless ``deployment_branch_policy`` shows
    ``custom_branch_policies: true`` and the branch policies are only ``main`` for ``docs-canary``,
-   ``docs-publish`` and ``docs-live``, and ``main`` and ``staging`` for ``docs-staging``:
+   ``docs-publish``, ``docs-live`` and ``docs-staging``:
 
    .. code-block:: bash
 
