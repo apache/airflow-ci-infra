@@ -1,0 +1,35 @@
+# vetted-ops policy for apache/airflow-ci-infra.
+# Lives at .apache-magpie-overrides/tools/vetted-ops/config.toml; approve with vetted-op-approve after every change.
+
+# Body files (PR and issue text) must resolve inside this directory.
+workspace = "/private/tmp/claude-501"
+
+[repos]
+upstream = "apache/airflow-ci-infra"
+
+[callers]
+# Read-only audit of the repository's GitHub settings.
+"repo-hardening-audit"  = ["ruleset-list", "ruleset-get", "branch-protection-get",
+                           "environment-list", "environment-get", "environment-branch-policies",
+                           "secret-names", "environment-secret-names",
+                           "variable-names", "environment-variable-names",
+                           "actions-permissions", "actions-selected-actions",
+                           "actions-workflow-permissions", "actions-fork-pr-approval",
+                           "repo-settings", "immutable-releases", "dependabot-alerts-status",
+                           "repo-viewer-permissions"]
+# Writes that only add or tighten protection; environment-put is left out on purpose.
+"repo-hardening-apply"  = ["ruleset-create", "environment-branch-policy-add",
+                           "repo-set-pr-option", "actions-restrict-workflow-permissions",
+                           "repo-enable-security-feature",
+                           "ruleset-get", "environment-get", "environment-branch-policies",
+                           "actions-workflow-permissions", "repo-settings",
+                           "dependabot-alerts-status", "repo-viewer-permissions"]
+
+# Cloud reads: uncomment once the AWS single sign-on profile exists in
+# ~/.config/apache-magpie/cloud/aws/config, then add "aws-iam-list-roles" and
+# "aws-iam-get-role" to repo-hardening-audit above.
+# [cloud.aws]
+# region = "us-east-1"
+# buckets = ["<bucket the audit may read>"]
+# [cloud.aws.accounts]
+# "<account id>" = "<SSO profile name>"
