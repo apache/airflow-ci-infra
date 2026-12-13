@@ -26,4 +26,6 @@ RunsOn deployment
 module that deploys its stack lives in
 `terraform/runs-on-flex <terraform/runs-on-flex/README.rst>`_; the ``Terraform (RunsOn Flex)``
 workflow plans and applies it, with the AWS roles from
-`terraform/runs-on-access <terraform/runs-on-access/README.rst>`_.
+`terraform/runs-on-access <terraform/runs-on-access/README.rst>`_. People sign in to the account
+through IAM Identity Center with a passkey, with the permission sets from
+`terraform/identity-center <terraform/identity-center/README.rst>`_.
