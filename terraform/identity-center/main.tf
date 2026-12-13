@@ -27,17 +27,19 @@ locals {
   session_duration = "PT1H"
 
   permission_sets = {
-    RunsOnReadOnly = "Read-only access, as the runs-on-readonly IAM role"
-    RunsOnAdmin    = "Full access, for changes only"
+    RunsOnReadOnly  = "Read-only access, as the runs-on-readonly IAM role"
+    RunsOnAdmin     = "Full access, for changes only"
+    BillingReadOnly = "Read-only access to billing, credits and costs"
   }
 
   # Who gets which permission set in this account. Add the user in the Identity Center console
   # first (Users -> Add user): the console sends them an email to set a password and register a
-  # passkey. Give RunsOnAdmin only to people who change the infrastructure.
+  # passkey. Give RunsOnAdmin only to people who change the infrastructure, and BillingReadOnly to
+  # people who only look after the credits and costs.
   assignments = {
-    "potiuk/RunsOnReadOnly"   = { user = "potiuk", permission_set = "RunsOnReadOnly" }
-    "potiuk/RunsOnAdmin"      = { user = "potiuk", permission_set = "RunsOnAdmin" }
-    "onikolas/RunsOnReadOnly" = { user = "onikolas", permission_set = "RunsOnReadOnly" }
+    "potiuk/RunsOnReadOnly"    = { user = "potiuk", permission_set = "RunsOnReadOnly" }
+    "potiuk/RunsOnAdmin"       = { user = "potiuk", permission_set = "RunsOnAdmin" }
+    "onikolas/BillingReadOnly" = { user = "onikolas", permission_set = "BillingReadOnly" }
   }
 }
 
@@ -115,6 +117,14 @@ resource "aws_ssoadmin_managed_policy_attachment" "runs_on_admin" {
   instance_arn       = local.instance_arn
   permission_set_arn = aws_ssoadmin_permission_set.this["RunsOnAdmin"].arn
   managed_policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+# Billing, credits and cost data only, for the people who look after the credit requests. Kept out
+# of RunsOnReadOnly, so that the read-only sessions of coding agents do not see billing data.
+resource "aws_ssoadmin_managed_policy_attachment" "billing_readonly" {
+  instance_arn       = local.instance_arn
+  permission_set_arn = aws_ssoadmin_permission_set.this["BillingReadOnly"].arn
+  managed_policy_arn = "arn:aws:iam::aws:policy/AWSBillingReadOnlyAccess"
 }
 
 # No Amazon Bedrock for anyone who signs in, as for every IAM user and role of
