@@ -40,6 +40,7 @@ locals {
     "potiuk/RunsOnReadOnly"    = { user = "potiuk", permission_set = "RunsOnReadOnly" }
     "potiuk/RunsOnAdmin"       = { user = "potiuk", permission_set = "RunsOnAdmin" }
     "onikolas/BillingReadOnly" = { user = "onikolas", permission_set = "BillingReadOnly" }
+    "shahar/RunsOnAdmin"       = { user = "shahar", permission_set = "RunsOnAdmin" }
   }
 }
 
