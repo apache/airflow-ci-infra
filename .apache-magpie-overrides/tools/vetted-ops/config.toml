@@ -1,8 +1,11 @@
 # vetted-ops policy for apache/airflow-ci-infra.
 # Lives at .apache-magpie-overrides/tools/vetted-ops/config.toml; approve with vetted-op-approve after every change.
 
-# Body files (PR and issue text) must resolve inside this directory.
-workspace = "/private/tmp/claude-501"
+# Body files (PR and issue text) must resolve inside this directory. "~" is each maintainer's own
+# home, so the same path works for everyone; ~/.cache is writable from Magpie's agent sandbox.
+# Create it once, owner-only (vetted-ops refuses a directory others can read or write):
+#   mkdir -p -m 700 ~/.cache/apache-magpie/vetted-ops-workspace
+workspace = "~/.cache/apache-magpie/vetted-ops-workspace"
 
 [repos]
 upstream = "apache/airflow-ci-infra"
@@ -17,8 +20,10 @@ upstream = "apache/airflow-ci-infra"
                            "actions-workflow-permissions", "actions-fork-pr-approval",
                            "repo-settings", "immutable-releases", "dependabot-alerts-status",
                            "repo-viewer-permissions"]
-# Writes that only add or tighten protection; environment-put is left out on purpose.
-"repo-hardening-apply"  = ["ruleset-create", "environment-branch-policy-add",
+# Writes that only add or tighten protection. Left out on purpose: environment-put, and
+# environment-branch-policy-add, since adding a deployment branch pattern widens which branches
+# can deploy; this repository's environments are defined in .asf.yaml and change through review.
+"repo-hardening-apply"  = ["ruleset-create",
                            "repo-set-pr-option", "actions-restrict-workflow-permissions",
                            "repo-enable-security-feature",
                            "ruleset-get", "environment-get", "environment-branch-policies",
