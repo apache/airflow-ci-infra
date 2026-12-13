@@ -35,8 +35,9 @@ locals {
   # first (Users -> Add user): the console sends them an email to set a password and register a
   # passkey. Give RunsOnAdmin only to people who change the infrastructure.
   assignments = {
-    "potiuk/RunsOnReadOnly" = { user = "potiuk", permission_set = "RunsOnReadOnly" }
-    "potiuk/RunsOnAdmin"    = { user = "potiuk", permission_set = "RunsOnAdmin" }
+    "potiuk/RunsOnReadOnly"   = { user = "potiuk", permission_set = "RunsOnReadOnly" }
+    "potiuk/RunsOnAdmin"      = { user = "potiuk", permission_set = "RunsOnAdmin" }
+    "onikolas/RunsOnReadOnly" = { user = "onikolas", permission_set = "RunsOnReadOnly" }
   }
 }
 
