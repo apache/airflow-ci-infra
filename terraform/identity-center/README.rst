@@ -23,10 +23,10 @@ IAM Identity Center access portal with a passkey (Touch ID, a security key) and 
 that last one hour; nobody needs an IAM user or a long-lived access key. Identity Center runs in
 ``us-east-1``; the account's workloads are in ``us-east-2``.
 
-This module is applied **by hand by an account admin** (own state key
+This module is applied **by hand with the AccessAdmin permission set** (own state key
 ``tf-state/identity-center.tfstate``), never by a workflow: it decides who can reach the account,
-so no workflow role may change it. Apply ``terraform/runs-on-access`` first, which defines the
-``deny-bedrock`` policy the permission sets refer to.
+so no workflow role may change it, and neither may RunsOnAdmin. Apply ``terraform/runs-on-access``
+first, which defines the ``deny-bedrock`` policy the permission sets refer to.
 
 Permission sets
 ---------------
@@ -37,8 +37,17 @@ Permission sets
     of coding agents uses it too: the sandbox's refresh script checks that the role it gets cannot
     change anything.
 ``RunsOnAdmin``
-    ``AdministratorAccess``, for changing the infrastructure, including applying the hand-applied
-    modules. Give it only to the people who do that.
+    ``AdministratorAccess``, for changing the infrastructure, including applying
+    ``terraform/runs-on-access``, minus who can reach the account. It may not touch IAM Identity
+    Center (permission sets, assignments, users), the organization or the account settings, change
+    the Identity Center roles and SAML provider, or create IAM users, passwords and access keys.
+    This account is the organization's management account, where service control policies do not
+    apply, so these limits are an inline policy of the permission set. They stop direct changes,
+    not a determined admin: a role created with full access could still be assumed. Give it only to
+    the people who change the infrastructure.
+``AccessAdmin``
+    ``AdministratorAccess`` with no limits, for applying this module: who can sign in, and with
+    which permission set. Give it only to the people who decide that.
 ``BillingReadOnly``
     ``AWSBillingReadOnlyAccess``: billing, credits, Cost Explorer and invoices, read-only, for the
     people who look after the credit requests. It is separate from ``RunsOnReadOnly`` so that the
@@ -56,7 +65,7 @@ Adding a person
    this user with password setup instructions". Identity Center asks them to register a passkey
    at their first sign-in.
 2. Add their assignments to ``local.assignments`` in ``main.tf`` in a pull request.
-3. After the merge, an account admin applies the module:
+3. After the merge, someone with AccessAdmin applies the module:
 
    .. code-block:: bash
 
