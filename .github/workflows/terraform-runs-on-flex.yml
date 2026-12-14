@@ -70,9 +70,10 @@ env:
 
 jobs:
   # The check prek also runs, in a job of its own with no OIDC token and no environment: it runs the
-  # change's own copy of the script, so it must not run where the AWS role can be assumed. Its
-  # result shows on the pull request before anyone approves the plan; a change that edits this
-  # workflow or the script can make it pass, which the reviewer sees in the diff.
+  # change's own copy of the script, so it must not run where the AWS role can be assumed: it stays on
+  # a GitHub-hosted runner, where the instance role of the runs-on-flex stack is not reachable
+  # either. Its result shows on the pull request before anyone approves the plan; a change that
+  # edits this workflow or the script can make it pass, which the reviewer sees in the diff.
   provider-allowlist:
     # Never from a fork: neither in a fork's own repository nor for a pull request from one.
     if: >-
@@ -103,7 +104,7 @@ jobs:
       github.repository == 'apache/airflow-ci-infra' && (
         github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-slim
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8"
     # The plan role trusts this environment alone; a job without it cannot plan.
     environment: runs-on-plan
     permissions:
@@ -141,9 +142,10 @@ jobs:
   apply:
     needs: plan
     if: github.repository == 'apache/airflow-ci-infra' && github.event_name == 'push'
-    # Not ubuntu-slim: its 15-minute job limit is shorter than creating the stack may take, and a
-    # killed apply leaves the state lock held.
-    runs-on: ubuntu-24.04
+    # On-demand: a Spot interruption would kill the apply and leave the state lock held. This runs
+    # on the stack it applies, so an apply that breaks the stack cannot be fixed from here: an
+    # account admin then applies locally (terraform/runs-on-flex/README.rst).
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=false/cpu=2/ram=8"
     # Required reviewers and the main-only branch policy come from .asf.yaml.
     environment: runs-on-prod
     permissions:
