@@ -28,17 +28,20 @@ locals {
 
   permission_sets = {
     RunsOnReadOnly  = "Read-only access, as the runs-on-readonly IAM role"
-    RunsOnAdmin     = "Full access, for changes only"
+    RunsOnAdmin     = "Full access to the infrastructure, except who can sign in"
+    AccessAdmin     = "Full access, to change who can sign in (terraform/identity-center)"
     BillingReadOnly = "Read-only access to billing, credits and costs"
   }
 
   # Who gets which permission set in this account. Add the user in the Identity Center console
   # first (Users -> Add user): the console sends them an email to set a password and register a
-  # passkey. Give RunsOnAdmin only to people who change the infrastructure, and BillingReadOnly to
-  # people who only look after the credits and costs.
+  # passkey. Give RunsOnAdmin only to people who change the infrastructure, AccessAdmin only to the
+  # people who apply this module, and BillingReadOnly to people who only look after the credits and
+  # costs.
   assignments = {
     "potiuk/RunsOnReadOnly"    = { user = "potiuk", permission_set = "RunsOnReadOnly" }
     "potiuk/RunsOnAdmin"       = { user = "potiuk", permission_set = "RunsOnAdmin" }
+    "potiuk/AccessAdmin"       = { user = "potiuk", permission_set = "AccessAdmin" }
     "onikolas/BillingReadOnly" = { user = "onikolas", permission_set = "BillingReadOnly" }
     "shahar/RunsOnReadOnly"    = { user = "shahar", permission_set = "RunsOnReadOnly" }
     "shahar/RunsOnAdmin"       = { user = "shahar", permission_set = "RunsOnAdmin" }
@@ -118,6 +121,60 @@ resource "aws_ssoadmin_permission_set_inline_policy" "runs_on_readonly" {
 resource "aws_ssoadmin_managed_policy_attachment" "runs_on_admin" {
   instance_arn       = local.instance_arn
   permission_set_arn = aws_ssoadmin_permission_set.this["RunsOnAdmin"].arn
+  managed_policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+# RunsOnAdmin runs the infrastructure but does not decide who can reach the account: that is
+# AccessAdmin's job. This account is the organization's management account, where service control
+# policies do not apply, so the limits sit in the permission set itself. They stop direct changes;
+# they are not a hard boundary, since a role created with full access could still be assumed.
+data "aws_iam_policy_document" "runs_on_admin_limits" {
+  statement {
+    sid    = "DenyIdentityCenterAndOrganization"
+    effect = "Deny"
+    actions = [
+      "sso:*",
+      "sso-directory:*",
+      "identitystore:*",
+      "identitystore-auth:*",
+      "organizations:*",
+      "account:*",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    sid         = "DenyChangingIdentityCenterRoles"
+    effect      = "Deny"
+    not_actions = ["iam:Get*", "iam:List*", "iam:SimulatePrincipalPolicy"]
+    resources = [
+      "arn:aws:iam::${local.account_id}:role/aws-reserved/sso.amazonaws.com/*",
+      "arn:aws:iam::${local.account_id}:saml-provider/*",
+    ]
+  }
+  statement {
+    sid    = "DenyLongLivedCredentials"
+    effect = "Deny"
+    actions = [
+      "iam:CreateUser",
+      "iam:CreateLoginProfile",
+      "iam:UpdateLoginProfile",
+      "iam:CreateAccessKey",
+      "iam:UpdateAccessKey",
+      "iam:CreateServiceSpecificCredential",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_ssoadmin_permission_set_inline_policy" "runs_on_admin_limits" {
+  instance_arn       = local.instance_arn
+  permission_set_arn = aws_ssoadmin_permission_set.this["RunsOnAdmin"].arn
+  inline_policy      = data.aws_iam_policy_document.runs_on_admin_limits.json
+}
+
+resource "aws_ssoadmin_managed_policy_attachment" "access_admin" {
+  instance_arn       = local.instance_arn
+  permission_set_arn = aws_ssoadmin_permission_set.this["AccessAdmin"].arn
   managed_policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
