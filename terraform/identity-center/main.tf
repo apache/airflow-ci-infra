@@ -45,6 +45,7 @@ locals {
     "onikolas/BillingReadOnly" = { user = "onikolas", permission_set = "BillingReadOnly" }
     "shahar/RunsOnReadOnly"    = { user = "shahar", permission_set = "RunsOnReadOnly" }
     "shahar/RunsOnAdmin"       = { user = "shahar", permission_set = "RunsOnAdmin" }
+    "shahar/AccessAdmin"       = { user = "shahar", permission_set = "AccessAdmin" }
   }
 }
 
