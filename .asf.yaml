@@ -15,6 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
+# bogus comment
 github:
   features:
     # .github/workflows/runs-on-usage-report.yml keeps its on-demand share warning in an issue.
