@@ -18,7 +18,7 @@
 """Refuse teams in .asf.yaml.
 
 The .asf.yaml tooling cannot read secret teams (``root`` among them): the team lookup fails with a
-403, and that stops every ruleset after it. Rulesets bypass through the Write repository role
+403, and that makes the whole rulesets update fail. Rulesets bypass through the Write repository role
 (``RepositoryRole``, ``actor_id: 4``, the people with write access); environment reviewers are
 ``User`` entries.
 """

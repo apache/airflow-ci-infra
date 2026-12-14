@@ -1,0 +1,57 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# vetted-ops policy for apache/airflow-ci-infra.
+# Lives at .apache-magpie-overrides/tools/vetted-ops/config.toml; approve with vetted-op-approve after every change.
+
+# Body files (PR and issue text) must resolve inside this directory. "~" is each maintainer's own
+# home, so the same path works for everyone; ~/.cache is writable from Magpie's agent sandbox.
+# Create it once, owner-only (vetted-ops refuses a directory others can read or write):
+#   mkdir -p -m 700 ~/.cache/apache-magpie/vetted-ops-workspace
+workspace = "~/.cache/apache-magpie/vetted-ops-workspace"
+
+[repos]
+upstream = "apache/airflow-ci-infra"
+
+[callers]
+# Read-only audit of the repository's GitHub settings.
+"repo-hardening-audit"  = ["ruleset-list", "ruleset-get", "branch-protection-get",
+                           "environment-list", "environment-get", "environment-branch-policies",
+                           "secret-names", "environment-secret-names",
+                           "variable-names", "environment-variable-names",
+                           "actions-permissions", "actions-selected-actions",
+                           "actions-workflow-permissions", "actions-fork-pr-approval",
+                           "repo-settings", "immutable-releases", "dependabot-alerts-status",
+                           "repo-viewer-permissions"]
+# Writes that only add or tighten protection. Left out on purpose: environment-put, and
+# environment-branch-policy-add, since adding a deployment branch pattern widens which branches
+# can deploy; this repository's environments are defined in .asf.yaml and change through review.
+"repo-hardening-apply"  = ["ruleset-create",
+                           "repo-set-pr-option", "actions-restrict-workflow-permissions",
+                           "repo-enable-security-feature",
+                           "ruleset-get", "environment-get", "environment-branch-policies",
+                           "actions-workflow-permissions", "repo-settings",
+                           "dependabot-alerts-status", "repo-viewer-permissions"]
+
+# Cloud reads: uncomment once the AWS single sign-on profile exists in
+# ~/.config/apache-magpie/cloud/aws/config, then add "aws-iam-list-roles" and
+# "aws-iam-get-role" to repo-hardening-audit above.
+# [cloud.aws]
+# region = "us-east-1"
+# buckets = ["<bucket the audit may read>"]
+# [cloud.aws.accounts]
+# "<account id>" = "<SSO profile name>"

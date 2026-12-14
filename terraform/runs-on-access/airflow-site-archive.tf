@@ -17,9 +17,9 @@
 
 # Roles of apache/airflow-site-archive's sync workflows (github-to-s3.yml and s3-to-github.yml),
 # one per docs site. Each is assumed only by the job's environment of that site, which the
-# repository's .asf.yaml declares: docs-live is limited to main, which requires a reviewed pull
-# request; docs-staging allows main and staging, and staging is not review-protected, so anyone
-# who can push to staging can use the staging role.
+# repository's .asf.yaml declares: both are limited to main, which requires a reviewed pull
+# request. The staging branch is not review-protected, so the workflows run from main and read
+# staging only as content.
 locals {
   site_archive_repository_id = "632701846"
   site_archive_subject_prefixes = [

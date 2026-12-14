@@ -18,7 +18,8 @@
 # Cancels every workflow run of this repository whose code does not come from this repository: the
 # runs of pull requests from forks. Each job here already skips fork pull requests, but a fork's
 # pull request can change the workflows it runs, so this catches what the guards cannot. It only
-# cancels runs; it never touches the pull requests themselves, and it never runs a fork's code.
+# cancels runs, or deletes those still waiting for approval; it never touches the pull requests
+# themselves, and it never runs a fork's code.
 name: Cancel fork runs
 
 on:  # yamllint disable-line rule:truthy
@@ -49,9 +50,21 @@ jobs:
             gh api --paginate "repos/${GH_REPO}/actions/runs?status=${status}&per_page=100" \
               --jq ".workflow_runs[]
                 | select(.head_repository.full_name != \"${GH_REPO}\")
-                | [.id, .event, (.head_repository.full_name // \"(deleted)\")] | @tsv"
-          done | sort -u | while IFS=$'\t' read -r id event head; do
-            echo "Cancelling run ${id} (${event} from ${head})"
-            # A run can finish between the listing and the cancel; that is not an error.
-            gh run cancel "${id}" || echo "::warning::Could not cancel run ${id}"
+                | [.id, \"${status}\", .event, (.head_repository.full_name // \"(deleted)\")] | @tsv"
+          done | sort -u | while IFS=$'\t' read -r id status event head; do
+            echo "Cancelling run ${id} (${status}, ${event} from ${head})"
+            if gh run cancel "${id}"; then
+              continue
+            fi
+            # GitHub reports a run waiting for approval as completed, so it may not be cancellable:
+            # delete it, so nobody can approve it later. Such a run never started, so no log is
+            # lost, and deleting a run leaves the pull request alone. Any other run that cannot be
+            # cancelled has finished since the listing: keep it and its logs. The conclusion is read
+            # again, in case the run was approved and finished in the meantime.
+            if [[ "${status}" == "action_required" ]] \
+              && [[ "$(gh api "repos/${GH_REPO}/actions/runs/${id}" --jq .conclusion)" == "action_required" ]]; then
+              gh run delete "${id}" || echo "::warning::Could not cancel or delete run ${id}"
+            else
+              echo "::warning::Could not cancel run ${id}"
+            fi
           done

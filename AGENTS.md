@@ -46,10 +46,11 @@ example), ask the user to run the commands; never hand-edit the checksums.
 Never name a GitHub team in `.asf.yaml` (`bypass_teams`, a `Team` bypass actor or a `Team`
 environment reviewer). The .asf.yaml tooling cannot read secret teams such as `root`: the team
 lookup fails with a 403 ("Resource not accessible by personal access token"), and that failure
-stops every ruleset after it, so a ruleset silently goes missing. Rulesets bypass through the Write
-repository role (raw payload, `actor_type: RepositoryRole`, `actor_id: 4`: the people with write
-access), as the existing rulesets do; GitHub rulesets cannot name individual users as bypass
-actors. Environment reviewers are `User` entries. The `check-asf-yaml-no-teams` prek hook
+makes the whole rulesets update fail, so none of the rulesets in the file are applied. A ruleset that
+needs a bypass uses the Write repository role (raw payload, `actor_type: RepositoryRole`,
+`actor_id: 4`: the people with write access), as the prek ruleset does; GitHub rulesets cannot name
+individual users as bypass actors. Rules that must bind everyone, such as the branch deletion and
+force-push rules, have no bypass at all. Environment reviewers are `User` entries. The `check-asf-yaml-no-teams` prek hook
 (`scripts/check_asf_yaml_no_teams.py`) refuses teams.
 
 After a change to `.asf.yaml` is merged, check that it was applied: the tooling reports errors by
