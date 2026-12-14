@@ -37,9 +37,12 @@ jobs:
       github.repository == 'apache/airflow-ci-infra' && (
         github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository)
-    # GitHub-hosted, not RunsOn: it runs the pull request's own code, which must not reach the instance
-    # role or the cache bucket of the runs-on-flex stack that the plan and apply jobs use.
-    runs-on: ubuntu-slim
+    # On RunsOn, like every job of this repository. It runs the pull request's own code before anyone
+    # approves it, and that code can reach the instance role of the runs-on-flex stack. That is
+    # accepted because only committers can get code here: the `if:` above skips pull requests from
+    # forks, cancel-fork-runs.yml deletes any fork run that waits for approval, and outside
+    # contributors' runs need a committer's approval first.
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8"
     permissions:
       contents: read
     steps:
