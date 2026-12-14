@@ -39,8 +39,14 @@ Permission sets
 ``RunsOnAdmin``
     ``AdministratorAccess``, for changing the infrastructure, including applying the hand-applied
     modules. Give it only to the people who do that.
+``BillingReadOnly``
+    ``AWSBillingReadOnlyAccess``: billing, credits, Cost Explorer and invoices, read-only, for the
+    people who look after the credit requests. It is separate from ``RunsOnReadOnly`` so that the
+    read-only sessions of coding agents do not see billing data. The Billing console accepts it
+    only while the account setting "IAM user and role access to Billing information" is on; the
+    root user turns it on under **Account**.
 
-Both deny every Amazon Bedrock action (``deny-bedrock``, as for every IAM user and role of
+All of them deny every Amazon Bedrock action (``deny-bedrock``, as for every IAM user and role of
 ``terraform/runs-on-access``), and their sessions last one hour.
 
 Adding a person
