@@ -41,8 +41,13 @@ jobs:
     # approves it, and that code can reach the instance role of the runs-on-flex stack. That is
     # accepted because only committers can get code here: the `if:` above skips pull requests from
     # forks, cancel-fork-runs.yml deletes any fork run that waits for approval, and outside
-    # contributors' runs need a committer's approval first.
-    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8"
+    # contributors' runs need a committer's approval first. Dependabot is the exception, below.
+    # Dependabot pull requests stay on GitHub-hosted runners: their branches are in this repository,
+    # so the fork guard lets them through, and they bring in third-party code (a new hook, action or
+    # provider release) that nobody has reviewed yet.
+    runs-on: >-
+      ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'ubuntu-slim' ||
+      format('runs-on={0}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8', github.run_id) }}
     permissions:
       contents: read
     steps:
