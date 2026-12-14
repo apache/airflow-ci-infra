@@ -70,17 +70,23 @@ env:
 
 jobs:
   # The check prek also runs, in a job of its own with no OIDC token and no environment: it runs the
-  # change's own copy of the script, so it must not run where the AWS role can be assumed: it stays on
-  # a GitHub-hosted runner, where the instance role of the runs-on-flex stack is not reachable
-  # either. Its result shows on the pull request before anyone approves the plan; a change that
-  # edits this workflow or the script can make it pass, which the reviewer sees in the diff.
+  # change's own copy of the script, so it gets no AWS role to assume. It runs on RunsOn like every
+  # job here, where the change's code can reach the stack's instance role; only committers can get
+  # code here (see the `if:` below and prek.yml). Its result shows on the pull request before anyone
+  # approves the plan; a change that edits this workflow or the script can make it pass, which the
+  # reviewer sees in the diff.
   provider-allowlist:
     # Never from a fork: neither in a fork's own repository nor for a pull request from one.
     if: >-
       github.repository == 'apache/airflow-ci-infra' && (
         github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-slim
+    # Dependabot pull requests stay on GitHub-hosted runners: their branches are in this repository,
+    # so the fork guard lets them through, and they bring in third-party code (a new hook, action or
+    # provider release) that nobody has reviewed yet.
+    runs-on: >-
+      ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'ubuntu-slim' ||
+      format('runs-on={0}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=co/cpu=2/ram=8', github.run_id) }}
     permissions:
       contents: read
     steps:
@@ -104,7 +110,7 @@ jobs:
       github.repository == 'apache/airflow-ci-infra' && (
         github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8"
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=co/cpu=2/ram=8"
     # The plan role trusts this environment alone; a job without it cannot plan.
     environment: runs-on-plan
     permissions:
@@ -145,7 +151,7 @@ jobs:
     # On-demand: a Spot interruption would kill the apply and leave the state lock held. This runs
     # on the stack it applies, so an apply that breaks the stack cannot be fixed from here: an
     # account admin then applies locally (terraform/runs-on-flex/README.rst).
-    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=false/cpu=2/ram=8"
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=false/cpu=2/ram=8"
     # Required reviewers and the main-only branch policy come from .asf.yaml.
     environment: runs-on-prod
     permissions:
