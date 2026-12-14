@@ -86,7 +86,7 @@ jobs:
     # provider release) that nobody has reviewed yet.
     runs-on: >-
       ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'ubuntu-slim' ||
-      format('runs-on={0}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8', github.run_id) }}
+      format('runs-on={0}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=co/cpu=2/ram=8', github.run_id) }}
     permissions:
       contents: read
     steps:
@@ -110,7 +110,7 @@ jobs:
       github.repository == 'apache/airflow-ci-infra' && (
         github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8"
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=co/cpu=2/ram=8"
     # The plan role trusts this environment alone; a job without it cannot plan.
     environment: runs-on-plan
     permissions:
@@ -151,7 +151,7 @@ jobs:
     # On-demand: a Spot interruption would kill the apply and leave the state lock held. This runs
     # on the stack it applies, so an apply that breaks the stack cannot be fixed from here: an
     # account admin then applies locally (terraform/runs-on-flex/README.rst).
-    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=false/cpu=2/ram=8"
+    runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=false/cpu=2/ram=8"
     # Required reviewers and the main-only branch policy come from .asf.yaml.
     environment: runs-on-prod
     permissions:

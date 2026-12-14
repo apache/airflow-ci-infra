@@ -47,17 +47,13 @@ jobs:
     # provider release) that nobody has reviewed yet.
     runs-on: >-
       ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'ubuntu-slim' ||
-      format('runs-on={0}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu22-full-x64/spot=co/cpu=2/ram=8', github.run_id) }}
+      format('runs-on={0}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=co/cpu=2/ram=8', github.run_id) }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # The RunsOn ubuntu22 image has Python 3.10; some hooks (pyupgrade) need 3.11 or later.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.12"
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2  # v3.1.2
         with:
           prek-version: 0.5.5
