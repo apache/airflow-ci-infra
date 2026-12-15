@@ -15,10 +15,10 @@
 # specific language governing permissions and limitations
 # under the License.
 ---
-# Plans terraform/runs-on-flex on pull requests and on main once a required reviewer approves the
-# runs-on-plan environment; applies the plan made on main once a required reviewer approves the
-# runs-on-prod environment. The AWS roles live in terraform/runs-on-access, are applied by hand and
-# trust those two environments only.
+# Plans terraform/runs-on-flex on pull requests (not Dependabot's) and on main once a required
+# reviewer approves the runs-on-plan environment; applies the plan made on main once a required
+# reviewer approves the runs-on-prod environment. The AWS roles live in terraform/runs-on-access,
+# are applied by hand and trust those two environments only.
 #
 # Approving runs-on-plan runs the code of that run's commit with AWS credentials: every step of the
 # plan job can request the OIDC token, and "terraform plan" runs every provider and data source of
@@ -105,11 +105,15 @@ jobs:
   plan:
     needs: provider-allowlist
     # Never from a fork: neither in a fork's own repository nor for a pull request from one (which
-    # gets no OIDC token anyway).
+    # gets no OIDC token anyway). Never for a Dependabot pull request: an action bump in this
+    # workflow would run a release nobody has reviewed with the plan role's credentials, which the
+    # reviewer approving runs-on-plan cannot check from the diff. A change to a path the push
+    # trigger lists gets its plan on main after merge.
     if: >-
       github.repository == 'apache/airflow-ci-infra' && (
-        github.event_name != 'pull_request' ||
-        github.event.pull_request.head.repo.full_name == github.repository)
+        github.event_name != 'pull_request' || (
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'))
     runs-on: "runs-on=${{ github.run_id }}/env=flex/family=m8a+m8i+m7a+m7i+m6i/image=ubuntu24-full-x64/spot=co/cpu=2/ram=8"
     # The plan role trusts this environment alone; a job without it cannot plan.
     environment: runs-on-plan
