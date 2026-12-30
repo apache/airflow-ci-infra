@@ -122,3 +122,27 @@ Not carried over yet
   three zones have run for a while.
 - ``prevent_destroy`` cannot be set on a module; a ``terraform destroy`` of this module is
   stopped only by review.
+
+Release priority
+----------------
+
+Normal jobs use the existing ``flex`` environment. Release jobs use on-demand capacity there
+until a second Flex stack is ready. The optional ``release`` environment has independent
+provisioning workers, a separate cache bucket and its own GitHub App. Both stacks share the VPC,
+EC2 API limits and regional quotas. Check on-demand vCPU and subnet headroom before enabling it.
+This adds control plane costs and does not reserve EC2 capacity or preempt jobs.
+
+1. Create the SecureString ``/runs-on-flex-release/license-key`` using the same procedure as
+   for the normal stack. The stack's execution role can read only its own parameter.
+2. Set ``enable_release_runners = true`` and temporarily ``enable_release_admin_routes = true``
+   in the module's reviewed configuration. Check that the plan leaves the normal stack intact.
+   Apply through the existing RunsOn Flex workflow, register the app at ``release_entry_point``
+   and have ASF Infra install it on ``apache/airflow``. Disable the release admin routes again.
+3. Verify an on-demand job with ``env=release`` on each architecture. Set the Airflow repository
+   variable ``RUNS_ON_RELEASE_ENABLED=true`` and check a same-repository PR labelled
+   ``priority:release`` alongside an ordinary PR. Confirm the release build and its tests
+   use the same stash bucket. A label selects a runner and is not an authorization boundary.
+4. To roll back, unset the repository variable first. Let active jobs finish before retiring
+   the stack. Re-run the entire workflow if a partially repeated run needs the other cache.
+
+Run ``terraform test`` after initialization to check both rollout states with mocked providers.

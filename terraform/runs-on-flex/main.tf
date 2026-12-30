@@ -57,3 +57,38 @@ module "runs_on" {
   enable_cost_reports  = "daily"
   app_budget_daily_usd = 10 # alert only, not a spending cap
 }
+
+data "aws_ssm_parameter" "release_license_key" {
+  count           = var.enable_release_runners ? 1 : 0
+  name            = "/${var.stack_name}-release/license-key"
+  with_decryption = false
+}
+
+# Keep the normal stack's resource addresses and the existing IAM boundary. Each stack
+# has its own provisioning workers and stash bucket, but shares the account's EC2 quotas.
+module "release" {
+  count   = var.enable_release_runners ? 1 : 0
+  source  = "runs-on/runs-on/aws//modules/flex"
+  version = "v3.5.1"
+
+  stack_name          = "${var.stack_name}-release"
+  environment         = "release"
+  github_organization = var.github_organization
+  license_key         = data.aws_ssm_parameter.release_license_key[0].arn
+  email               = var.alert_email
+
+  vpc_id                  = aws_vpc.runners.id
+  public_subnet_ids       = [for zone_id in local.zone_ids : aws_subnet.public[zone_id].id]
+  private_mode            = "false"
+  permission_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.stack_name}-boundary"
+
+  ssh_allowed           = false
+  ssm_allowed           = true
+  enable_admin_routes   = var.enable_release_admin_routes
+  enable_ecr            = false
+  runner_max_runtime    = 720
+  cache_expiration_days = 10
+  app_size              = "small"
+  enable_cost_reports   = "daily"
+  app_budget_daily_usd  = 10
+}
