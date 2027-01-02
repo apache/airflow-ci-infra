@@ -55,5 +55,7 @@ module "runs_on" {
   # keeps Spot off.
   spot_circuit_breaker = "30/15/10"
   enable_cost_reports  = "daily"
-  app_budget_daily_usd = 10 # alert only, not a spending cap
+  # Alert only, not a spending cap. Mean + 2 standard deviations of the daily costs in the RunsOn
+  # cost reports of 2026-11-01 to 2026-12-31, rounded up; recompute when normal usage shifts.
+  app_budget_daily_usd = 180
 }
