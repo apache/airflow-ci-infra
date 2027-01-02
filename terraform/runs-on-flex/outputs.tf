@@ -34,3 +34,8 @@ output "getting_started" {
   description = "RunsOn's post-apply instructions, including the env= label jobs need for this stack."
   value       = module.runs_on.stack.getting_started
 }
+
+output "release_entry_point" {
+  description = "Register the release GitHub App here before routing jobs to env=release."
+  value       = one(module.release[*].ingress.url)
+}

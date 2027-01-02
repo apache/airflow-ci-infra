@@ -66,3 +66,15 @@ variable "vpc_cidr" {
   type        = string
   default     = "10.3.0.0/16"
 }
+
+variable "enable_release_runners" {
+  description = "Provision the separate RunsOn environment for release priority jobs."
+  type        = bool
+  default     = false
+}
+
+variable "enable_release_admin_routes" {
+  description = "Expose /setup only during registration of the release GitHub App."
+  type        = bool
+  default     = false
+}
