@@ -112,8 +112,8 @@ sync. Nothing else may set a lifecycle configuration on these buckets: a bucket 
 All trust policies pin the repository by its immutable GitHub IDs (``repository_owner_id``
 ``47359`` and ``repository_id`` ``321691041``), so a renamed or re-created repository cannot match
 them. They accept two forms of the ``sub`` claim: the default ``repo:apache/airflow-ci-infra:...``
-and the immutable ``repo:apache@47359/airflow-ci-infra@321691041:...``, which the repository would
-emit if it were opted in; see `Switching to the immutable subject`_. The GitHub OIDC provider already exists in the account (it
+and the immutable ``repo:apache@47359/airflow-ci-infra@321691041:...``, which the repository
+emits; see `Dropping the default subject`_. The GitHub OIDC provider already exists in the account (it
 is shared with ``apache/airflow``) and is only read here.
 
 Policies
@@ -134,8 +134,8 @@ Policies
 Bootstrap order
 ---------------
 
-1. The repository emits the default OIDC subject. The roles accept both subject forms and pin the
-   repository by ID either way, see `Switching to the immutable subject`_.
+1. The repository emits the immutable OIDC subject. The roles accept both subject forms and pin the
+   repository by ID either way, see `Dropping the default subject`_.
 2. Merge, so that ``.asf.yaml`` creates the ``runs-on-plan`` and ``runs-on-prod`` environments.
    This happens before the roles exist, so the first workflow run on ``main`` cannot assume them.
    A pull request whose plan job names ``runs-on-plan`` creates that environment, unprotected,
@@ -224,18 +224,15 @@ For an account where the roles already exist and the plan role still trusts ``pu
    policy and its guardrails policy changing in place).
 4. Re-run a plan, approve ``runs-on-plan``, and check that it is green.
 
-Switching to the immutable subject
-----------------------------------
+Dropping the default subject
+----------------------------
 
-The ID conditions already protect against a renamed or re-created repository, so this is cleanup,
-not a security fix, and it is not possible today: ``github.oidc_subject`` in ``.asf.yaml`` fails,
-because GitHub refuses the tooling's token (403 on the subject-template endpoint), and that failure
-makes every later push re-run the github feature. If ASF Infra can set the template, once
-``use_immutable_subject`` is enabled
-(``gh api repos/apache/airflow-ci-infra/actions/oidc/customization/sub`` shows
-``sub_claim_prefix`` as ``repo:apache@47359/airflow-ci-infra@321691041``), the tokens change form at
-once and the roles keep working because they trust both. After one green pull-request plan and one
-green apply on ``main`` with the new form:
+The repository emits the immutable subject, so the roles no longer need the default form. The ID
+conditions already protect against a renamed or re-created repository, so dropping it is cleanup,
+not a security fix. **Never drop the immutable form instead**: every role would stop working.
+First check that ``gh api repos/apache/airflow-ci-infra/actions/oidc/customization/sub`` still shows
+``use_immutable_subject`` as ``true``, and that the latest pull-request plan and the latest apply on
+``main`` are green. Then:
 
 1. Remove ``"repo:apache/airflow-ci-infra"`` from ``github_subject_prefixes`` in ``main.tf`` and
    shorten the comment above it.
